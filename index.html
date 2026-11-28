@@ -4,54 +4,168 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ömür Künefecilik</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;
-background:#123b2e;
-font-family:Arial,sans-serif;
-color:#e8c887;
-}
-main{
-max-width:420px;
-margin:70px auto;
-padding:25px;
-text-align:center;
-}
-input,button{
-width:100%;
-padding:16px;
-margin:8px 0;
-border:0;
-border-radius:12px;
-font-size:16px;
-}
-button{
-background:#e8c887;
-color:#123b2e;
-font-weight:bold;
-}
-h1{font-size:28px}
-p{color:white}
+body{margin:0;background:#f4f5f1;font-family:Arial,sans-serif;color:#173d30}
+header{background:#173d30;color:#e8c887;padding:25px;text-align:center}
+main{max-width:600px;margin:auto;padding:18px}
+section{background:white;padding:20px;border-radius:16px;margin-bottom:15px}
+input,select,button{width:100%;padding:14px;margin:6px 0;border:1px solid #ddd;border-radius:10px;font-size:16px}
+button{background:#173d30;color:white;font-weight:bold}
+h2{font-size:20px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
+<header>
 <h1>ÖMÜR KÜNEFECİLİK</h1>
-<p>İşletme Yönetim Sistemi</p>
-<form id="login">
-<input type="email" placeholder="E-posta" required>
-<input type="password" placeholder="Şifre" required>
-<button type="submit">Giriş Yap</button>
-</form>
-<p id="status"></p>
+İşletme Yönetim Sistemi
+</header>
+<main>
+<section id="login">
+<h2>Giriş Yap</h2>
+<input id="email" type="email" placeholder="E-posta">
+<input id="password" type="password" placeholder="Şifre">
+<button onclick="giris()">Giriş Yap</button>
+</section>
+
+<div id="panel" hidden>
+<section>
+<h2>Yeni Sipariş</h2>
+<input id="tarih" type="date">
+<select id="restoran"></select>
+<select id="urun"></select>
+<input id="miktar" type="number" min="0.5" step="any" placeholder="Miktar">
+<label>
+<input id="ucretsiz" type="checkbox" style="width:auto">
+Ücretsiz ürün
+</label>
+<button onclick="kaydet()">Siparişi Kaydet</button>
+</section>
+
+<section>
+<h2>Aylık Satış Toplamları</h2>
+<input id="ay" type="month">
+<button onclick="rapor()">Toplamları Göster</button>
+<table>
+<thead><tr><th>Ürün</th><th>Toplam</th></tr></thead>
+<tbody id="sonuc"></tbody>
+</table>
+</section>
+<button onclick="cikis()">Çıkış Yap</button>
+</div>
+<p id="mesaj" role="status"></p>
 </main>
+
 <script>
-document.getElementById("login")
-.addEventListener("submit",function(e){
-e.preventDefault();
-document.getElementById("status")
-.textContent="Veritabanı bağlantısı henüz kurulmadı.";
+const db = supabase.createClient(
+"https://wvcloirtuwuxinlveyrf.supabase.co",
+"sb_publishable_pif7RaKpPb1lZ_yzhN7iYw_hw_KFJQc"
+);
+
+const el = id => document.getElementById(id);
+const bugun = new Date();
+const yerel = new Date(bugun.getTime()-bugun.getTimezoneOffset()*60000).toISOString();
+el("tarih").value=yerel.slice(0,10);
+el("ay").value=yerel.slice(0,7);
+
+function mesaj(t){
+el("mesaj").textContent=t;
+}
+
+async function giris(){
+const {error}=await db.auth.signInWithPassword({
+email:el("email").value.trim(),
+password:el("password").value
+});
+if(error){mesaj(error.message);return;}
+el("password").value="";
+await ac();
+}
+
+async function ac(){
+el("login").hidden=true;
+el("panel").hidden=false;
+mesaj("");
+const r=await db.from("restoranlar").select("id,isim");
+const u=await db.from("urunler").select("id,isim,boyut,birim");
+if(r.error||u.error){
+mesaj("Veritabanı erişimi henüz tamamlanmadı.");
+return;
+}
+el("restoran").replaceChildren();
+el("urun").replaceChildren();
+for(const x of r.data){
+el("restoran").add(new Option(x.isim,x.id));
+}
+for(const x of u.data){
+el("urun").add(new Option(
+[x.isim,x.boyut,x.birim].filter(Boolean).join(" "),x.id));
+}
+}
+
+async function kaydet(){
+const m=Number(el("miktar").value);
+if(!Number.isFinite(m)||m<=0||!el("urun").value||!el("restoran").value||!el("tarih").value){
+mesaj("Sipariş bilgilerini eksiksiz gir.");
+return;
+}
+const {error}=await db.from("siparisler").insert({
+restoran_id:el("restoran").value,
+urun_id:el("urun").value,
+miktar:m,
+tarih:el("tarih").value,
+ucretsiz:el("ucretsiz").checked
+});
+mesaj(error?error.message:"Sipariş kaydedildi.");
+if(!error)el("miktar").value="";
+}
+
+async function rapor(){
+const ay=el("ay").value;
+if(!ay)return;
+const [y,m]=ay.split("-").map(Number);
+const bitis=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10);
+const toplam={};
+let bas=0;
+while(true){
+const {data,error}=await db.from("siparisler")
+.select("id,miktar,urunler(isim,boyut,birim)")
+.gte("tarih",ay+"-01")
+.lt("tarih",bitis)
+.eq("ucretsiz",false)
+.order("id")
+.range(bas,bas+499);
+if(error){mesaj(error.message);return;}
+for(const s of data){
+const u=s.urunler;
+const k=u?[u.isim,u.boyut,u.birim].filter(Boolean).join(" "):"Belirsiz";
+toplam[k]=(toplam[k]||0)+Number(s.miktar);
+}
+if(data.length<500)break;
+bas+=500;
+}
+el("sonuc").replaceChildren();
+for(const [k,v] of Object.entries(toplam)){
+const tr=el("sonuc").insertRow();
+tr.insertCell().textContent=k;
+tr.insertCell().textContent=Number(v.toFixed(3));
+}
+}
+
+async function cikis(){
+await db.auth.signOut();
+el("panel").hidden=true;
+el("login").hidden=false;
+el("sonuc").replaceChildren();
+mesaj("");
+}
+
+db.auth.getSession().then(({data})=>{
+if(data.session)ac();
 });
 </script>
 </body>
