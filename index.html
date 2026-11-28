@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ömür Künefecilik</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#123b2e;
+font-family:Arial,sans-serif;
+color:#e8c887;
+}
+main{
+max-width:420px;
+margin:70px auto;
+padding:25px;
+text-align:center;
+}
+input,button{
+width:100%;
+padding:16px;
+margin:8px 0;
+border:0;
+border-radius:12px;
+font-size:16px;
+}
+button{
+background:#e8c887;
+color:#123b2e;
+font-weight:bold;
+}
+h1{font-size:28px}
+p{color:white}
+</style>
+</head>
+<body>
+<main>
+<h1>ÖMÜR KÜNEFECİLİK</h1>
+<p>İşletme Yönetim Sistemi</p>
+<form id="login">
+<input type="email" placeholder="E-posta" required>
+<input type="password" placeholder="Şifre" required>
+<button type="submit">Giriş Yap</button>
+</form>
+<p id="status"></p>
+</main>
+<script>
+document.getElementById("login")
+.addEventListener("submit",function(e){
+e.preventDefault();
+document.getElementById("status")
+.textContent="Veritabanı bağlantısı henüz kurulmadı.";
+});
+</script>
+</body>
+</html>
